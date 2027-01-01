@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, screen, clipboard, shell, dialog, Tray, Menu, nativeImage, globalShortcut } from "electron";
 import path from "node:path";
 import fs from "node:fs";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 const isDev = !app.isPackaged;
@@ -34,10 +34,12 @@ async function hideTaskbar() {
   const script = "Add-Type -Name W -Namespace Native -MemberDefinition '[DllImport(\"user32.dll\")] public static extern IntPtr FindWindow(string c,string n); [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h,int n);'; $h=[Native.W]::FindWindow('Shell_TrayWnd',$null); if($h -ne [IntPtr]::Zero){[Native.W]::ShowWindow($h,0)|Out-Null}";
   try { await runPowerShell(script); taskbarHidden = true; } catch { /* taskbar hiding is optional; app remains usable */ }
 }
-async function restoreTaskbar() {
+function restoreTaskbarNow() {
   if (process.platform !== "win32" || !taskbarHidden) return;
   const script = "Add-Type -Name W -Namespace Native -MemberDefinition '[DllImport(\"user32.dll\")] public static extern IntPtr FindWindow(string c,string n); [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h,int n);'; $h=[Native.W]::FindWindow('Shell_TrayWnd',$null); if($h -ne [IntPtr]::Zero){[Native.W]::ShowWindow($h,5)|Out-Null}";
-  try { await runPowerShell(script); } finally { taskbarHidden = false; }
+  try { execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script], { windowsHide: true, stdio: "ignore" }); }
+  catch { /* best-effort restore */ }
+  finally { taskbarHidden = false; }
 }
 function createWindow() {
   const display = screen.getPrimaryDisplay();
@@ -70,7 +72,7 @@ app.whenReady().then(() => {
   registerShortcuts();
 });
 app.on("activate", () => win?.showInactive());
-app.on("before-quit", () => { globalShortcut.unregisterAll(); void restoreTaskbar(); });
+app.on("before-quit", () => { globalShortcut.unregisterAll(); restoreTaskbarNow(); });
 app.on("window-all-closed", () => { /* tray keeps the app alive */ });
 
 ipcMain.handle("settings:get", () => settings());
