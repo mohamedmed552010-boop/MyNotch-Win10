@@ -1,0 +1,29 @@
+name: Windows x64 installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feature/aya-notch-phases-1-4"]
+    paths:
+      - "MyNotch-Win10/**"
+      - ".github/workflows/build-windows.yml"
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: MyNotch-Win10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Build and package
+        run: npm run dist
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyNotch-Setup-x64
+          path: MyNotch-Win10/release/MyNotch-Setup-*.exe
+          if-no-files-found: error
