@@ -1,62 +1,58 @@
-# MyNotch Win10
+# MyNotch Win10 — Aya desktop experience
 
-Electron + React + TypeScript + Tailwind desktop shell targeting **Windows 10 22H2 x64**. It uses Electron/Chromium and Win32-compatible startup/wallpaper mechanisms; it does not call Windows 11 taskbar APIs.
+Electron + React + TypeScript + Tailwind + Framer Motion desktop overlay for Windows 10 x64. This extends the existing Electron/Vite project across the four requested phases.
 
-## Build requirements
-- Windows 10 22H2 x64 (the app runtime)
-- Node.js 20 LTS or 22 LTS (development/build machine)
+## Requirements
+- Windows 10 22H2 x64
+- Node.js 20 LTS or 22 LTS
 - npm
-- No .NET runtime is required by the packaged app.
+- Internet access during the first dependency installation
+- No .NET runtime or administrator permission is required by the packaged app
 
 ## Run in development
+Open PowerShell in this folder:
 ```powershell
 npm install
 npm run dev
 ```
+The overlay starts on the primary display. Right-click a desktop widget to remove it. Press **Alt+Space** for the app launcher. Use the tray icon to open the app or exit.
 
-## Build the standalone installer
+## Build the Windows installer
+Double-click `build.bat`, or run:
 ```powershell
-npm run dist
+npm install
+npm run build
+npx electron-builder --win nsis --x64
 ```
-Installer output: `release\MyNotch-Win10-Setup-0.1.0.exe`
+The installer is generated at `release\MyNotch-Setup-0.2.0.exe`. The batch file copies it to `dist\MyNotch-Setup.exe`.
 
-To build an unpacked directory for testing:
-```powershell
-npm run dist:dir
-```
+Build on Windows for the most reliable NSIS packaging. GitHub Actions also builds the x64 installer on a Windows runner when run manually or when the feature branch is pushed.
 
-## Current implementation status
-Working in this starter:
-- Always-on-top, transparent, top-center notch; hover/click expansion.
-- Tray menu and Ctrl+Shift+Space toggle.
-- Local settings persistence; notch width/color; start-with-Windows for current user (no admin).
-- Wallpaper file picker and apply via Windows 10 user desktop registry setting.
-- Text clipboard polling/history (20 items) and copy-back.
-- Focus/Pomodoro timer.
-- Primary-display screenshot capture.
-- Clock/RAM widget and animated pixel cat overlay.
+## Implemented
+- Full-display transparent, always-on-top Electron overlay; click-through outside interactive surfaces.
+- Notch with idle waveform, hover/click expansion, startup hello animation, and spring motion.
+- Real local system clock, six offline 4K scalable mountain wallpapers, and macOS-style dock.
+- Draggable glass widgets: weather design card, four world clocks, IHSG quote card, and small app shortcuts. Right-click removes a widget for the current session.
+- Alt+Space app launcher with search and Apps/Modules/Widgets tabs.
+- Control Center with toggles, sliders, music card, and appearance palette.
+- Floating lyrics demo with a four-second line advance.
+- Aya Files browser: choose a real folder, browse, preview images, and drag files onto sidebar folders to move them.
+- Settings for feature visibility, startup, notch/dock sizing, transparency, blur, and wallpaper.
+- Local audio file playback and Spotify Web API access-token support for search, current playback, play/pause, and next-track requests.
 
-Not yet implemented (not represented as working):
-- Spotify/YouTube playback metadata and controls: needs Spotify OAuth/Web API (Premium for remote playback) and/or a Windows System Media Transport Controls native bridge for arbitrary players.
-- Synced lyrics: needs reliable track metadata plus an LRCLIB/provider integration.
-- Per-process volume: needs a native Windows Core Audio `IAudioSessionManager2` COM bridge. The slider shown is only a UI preview.
-- Discord DMs/online/unread/call status: Discord does not expose ordinary user-account DM access to third-party apps; do not use self-bots. A bot can only access permitted guild interactions, not personal DMs.
-- Continuous video recording: screenshot capture is implemented; video recording requires a capture/encoding pipeline and explicit user consent.
-- Windows-wide recent files and image clipboard history require shell/clipboard format integrations. The current list is for files opened through MyNotch only.
-- Weather/calendar and automatic wallpaper palette extraction are not included in this initial build.
+## Spotify connection
+Spotify Web API needs a short-lived access token with scopes such as `user-read-playback-state`, `user-read-currently-playing`, and `user-modify-playback-state`. Paste it into Settings. The token stays in renderer memory and is not saved to disk. Remote playback generally requires Spotify Premium and an active playback device. Without a token, local audio playback remains available.
 
-## Security notes
-- Context isolation is enabled, Node integration is disabled, and renderer uses a narrow preload API.
-- Do not add Discord user-token automation or scrape private account data.
-- Store OAuth tokens in OS-protected storage before adding provider integrations.
-- Startup registration is per-user using Electron's login item settings; no elevation is requested.
+## Windows taskbar
+The app hides the Windows taskbar while the overlay runs and requests restoration on normal application exit. If the process is force-killed or Windows crashes, the taskbar may not be restored; restart Explorer or sign out/in to recover it. No elevation is requested.
 
-## Windows 10 compatibility
-Electron 33 supports Windows 10. The app uses standard Win32/Electron APIs and does not depend on Windows 11 taskbar alignment, Snap Layout, or Windows App SDK-only APIs. Build on Windows for the most reliable NSIS installer.
+## Limitations
+- Weather and IHSG values are presentation/demo data, not live feeds.
+- Brightness, Wi-Fi, Bluetooth, Quiet, and several Control Center tiles are interface toggles only; they do not change Windows device settings.
+- Lyrics are demo lines and advance every four seconds; they are not fetched from a licensed provider.
+- Wallpaper artwork is vector-based 4K SVG landscape artwork, not raster anime screenshots.
+- Dock web-service shortcuts open their web destinations; local Windows apps use Windows launch commands.
+- Widget positions and deleted-widget state are session-only in this integrated build.
 
-
-## Automatic Windows installer build (GitHub Actions)
-
-The workflow at `.github/workflows/build-windows.yml` builds the x64 NSIS installer on a GitHub-hosted Windows runner whenever code is pushed to `main`/`master`, or when started manually from the Actions tab. After a successful run, open the workflow run and download the `MyNotch-Win10-Setup-x64` artifact.
-
-This workflow has not been run yet. The installer is not available until the source is pushed to a GitHub repository and the workflow completes successfully.
+## Security
+Electron context isolation is enabled, Node integration is disabled, and the renderer uses a narrow preload API. The Spotify token is never persisted. File operations use absolute paths selected through the app's folder picker.

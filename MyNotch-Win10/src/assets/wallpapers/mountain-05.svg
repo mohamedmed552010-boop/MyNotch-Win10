@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#9baeb8"/><stop offset="1" stop-color="#e6e5df"/></linearGradient>
+  <linearGradient id="lake" x2="0" y2="1"><stop stop-color="#d0d7d4" stop-opacity=".7"/><stop offset="1" stop-color="#3a4d60"/></linearGradient>
+  <filter id="mist"><feGaussianBlur stdDeviation="38"/></filter>
+  <radialGradient id="sun"><stop stop-color="#fff8e8" stop-opacity=".95"/><stop offset="1" stop-color="#fff8e8" stop-opacity="0"/></radialGradient>
+ </defs>
+ <rect width="3840" height="2160" fill="url(#sky)"/>
+ <circle cx="920" cy="510" r="390" fill="url(#sun)"/>
+ <path d="M0 1120 L480 700 780 950 1290 390 1760 950 2150 570 2600 960 3100 450 3840 1100 V2160 H0Z" fill="#3a4d60" opacity=".75"/>
+ <path d="M0 1330 L520 900 900 1150 1420 700 1940 1200 2410 790 2860 1180 3350 760 3840 1160 V2160 H0Z" fill="#758e9a"/>
+ <path d="M0 1470 Q520 1170 950 1390 T1900 1340 T2860 1350 T3840 1280 V2160 H0Z" fill="#3a4d60"/>
+ <path d="M0 1600 Q600 1300 1120 1510 T2160 1460 T3250 1470 T3840 1390 V2160 H0Z" fill="#758e9a" opacity=".9"/>
+ <g filter="url(#mist)" opacity=".72" fill="#d0d7d4"><ellipse cx="800" cy="1330" rx="850" ry="130"/><ellipse cx="2200" cy="1430" rx="1050" ry="170"/><ellipse cx="3400" cy="1280" rx="700" ry="125"/></g>
+ <path d="M0 1710 Q650 1530 1220 1680 T2460 1650 T3840 1610 V2160 H0Z" fill="url(#lake)" opacity=".85"/>
+ <path d="M0 1840 Q720 1720 1420 1830 T2760 1780 T3840 1810 V2160 H0Z" fill="#3a4d60" opacity=".7"/>
+ <g fill="#3a4d60" opacity=".7"><path d="M150 1900 l55 -130 55 130z M260 1900 l42 -100 42 100z M3480 1850 l70 -170 70 170z M3600 1850 l42 -110 42 110z"/></g>
+ <rect y="2010" width="3840" height="150" fill="#3a4d60" opacity=".3"/>
+ </svg>
