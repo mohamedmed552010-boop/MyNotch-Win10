@@ -139,5 +139,6 @@ ipcMain.handle("spotify:request", async (_e, token: string, method: string, endp
 });
 ipcMain.handle("system:folders", () => {
   const home = app.getPath("home");
-  const names = ["Desktop","Downloads","Documents","Pictures","Music","Videos","Home","OneDrive","This PC"];\n  return names.map(name => { const p = name === "Home" || name === "This PC" ? home : path.join(home, name); return { name, path: p }; });
+  const names = ["Desktop","Downloads","Documents","Pictures","Music","Videos","Home","OneDrive","This PC"];
+  return names.map(name => { const p = name === "Home" || name === "This PC" ? home : path.join(home, name); return { name, path: p }; });
 });
