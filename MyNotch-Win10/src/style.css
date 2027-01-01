@@ -88,3 +88,9 @@ button{cursor:pointer}
 .analog{width:48px;height:48px}
 .analog i{height:13px}.analog b{height:17px}
 .local-audio{width:100%;border:1px solid #ffffff1b;background:#ffffff10;color:#fff;border-radius:9px;padding:7px;font-size:10px;margin:0 0 10px}
+
+.notch-player-art img,.notch-hover-art img,.control-art img,.lyrics-art img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.control-progress{height:3px;width:100%;background:#ffffff25;border-radius:4px;margin:2px 0 5px;overflow:hidden}
+.control-progress i{display:block;height:100%;background:#d7e4db;border-radius:4px}
+.launcher-search{width:640px;max-width:100%;margin:0 auto}
+.weather-head span{font-size:14px}
