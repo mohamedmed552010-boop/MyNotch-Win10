@@ -79,3 +79,12 @@ button{cursor:pointer}
 .file-groups section{margin:0 0 22px}
 .hello{overflow:hidden;white-space:nowrap;width:0;animation:typehello 1.05s steps(5,end) .1s forwards}
 @keyframes typehello{to{width:58px}}
+
+.world-widget{padding:10px}
+.world-widget .widget-title{margin-bottom:5px}
+.world-grid{grid-template-columns:repeat(4,1fr);gap:2px}
+.world-grid>div{flex-direction:column;gap:2px;align-items:center}
+.world-grid span:not(.analog){align-items:center;gap:1px}
+.analog{width:48px;height:48px}
+.analog i{height:13px}.analog b{height:17px}
+.local-audio{width:100%;border:1px solid #ffffff1b;background:#ffffff10;color:#fff;border-radius:9px;padding:7px;font-size:10px;margin:0 0 10px}
