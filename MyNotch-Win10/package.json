@@ -1,7 +1,7 @@
 {
   "name": "mynotch-win10",
-  "version": "0.1.0",
-  "description": "Windows 10 desktop notch and widgets",
+  "version": "0.2.0",
+  "description": "Aya-inspired desktop shell for Windows 10",
   "main": "dist-electron/main.js",
   "author": "MyNotch Win10",
   "license": "MIT",
@@ -13,6 +13,7 @@
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
+    "framer-motion": "^11.15.0",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
@@ -41,7 +42,7 @@
     "files": ["dist/**/*", "dist-electron/**/*", "package.json"],
     "win": {
       "target": [{ "target": "nsis", "arch": ["x64"] }],
-      "artifactName": "MyNotch-Win10-Setup-${version}.${ext}"
+      "artifactName": "MyNotch-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
