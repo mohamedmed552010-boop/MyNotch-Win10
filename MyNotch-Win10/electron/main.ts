@@ -53,7 +53,7 @@ function createWindow() {
   win.setAlwaysOnTop(true, "screen-saver");
   win.setIgnoreMouseEvents(true, { forward: true });
   if (isDev) win.loadURL("http://127.0.0.1:5173"); else win.loadFile(path.join(__dirname, "../dist/index.html"));
-  win.once("ready-to-show", () => { win?.showInactive(); void hideTaskbar(); });
+  win.once("ready-to-show", () => { if (!process.argv.includes("--hidden")) win?.showInactive(); void hideTaskbar(); });
   win.on("closed", () => { win = null; });
 }
 function registerShortcuts() {
@@ -139,5 +139,5 @@ ipcMain.handle("spotify:request", async (_e, token: string, method: string, endp
 });
 ipcMain.handle("system:folders", () => {
   const home = app.getPath("home");
-  const names = ["Desktop","Downloads","Documents","Pictures","Music","Videos","Home","OneDrive","This PC"];\n  return names.map(name => { const p = name === "Home" || name === "This PC" ? home : path.join(home, name); return { name, path: p }; }).filter(x => x.name !== "OneDrive" || fs.existsSync(x.path));
+  const names = ["Desktop","Downloads","Documents","Pictures","Music","Videos","Home","OneDrive","This PC"];\n  return names.map(name => { const p = name === "Home" || name === "This PC" ? home : path.join(home, name); return { name, path: p }; });
 });
