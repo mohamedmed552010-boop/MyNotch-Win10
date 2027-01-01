@@ -1,98 +1,141 @@
-import { app, BrowserWindow, ipcMain, screen, clipboard, desktopCapturer, shell, dialog, Tray, Menu, nativeImage, globalShortcut } from "electron";
+import { app, BrowserWindow, ipcMain, screen, clipboard, shell, dialog, Tray, Menu, nativeImage, globalShortcut } from "electron";
 import path from "node:path";
 import fs from "node:fs";
 import { execFile } from "node:child_process";
+import { pathToFileURL } from "node:url";
 
 const isDev = !app.isPackaged;
-let notch: BrowserWindow | null = null;
+let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
+let taskbarHidden = false;
 const recent: string[] = [];
-const settingsPath = () => path.join(app.getPath("userData"), "settings.json");
-const defaultSettings = { notchPosition: "top-center", notchWidth: 360, notchColor: "#111318", startWithWindows: false, widgets: { music: true, lyrics: true, volume: true, clipboard: true, recent: true, focus: true, recording: true, discord: false, calls: true } };
-function readSettings() {
-  try { return { ...defaultSettings, ...JSON.parse(fs.readFileSync(settingsPath(), "utf8")) }; }
-  catch { return defaultSettings; }
+const defaults = {
+  notch: true, dock: true, widgets: true, lyrics: true, autoStart: false,
+  notchWidth: 220, dockScale: 100, transparency: 0, blur: 30,
+  wallpaper: "mountain-01.svg", spotifyClientToken: ""
+};
+const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
+function settings() {
+  try { return { ...defaults, ...JSON.parse(fs.readFileSync(settingsFile(), "utf8")) }; }
+  catch { return { ...defaults }; }
 }
-function writeSettings(value: unknown) { fs.mkdirSync(app.getPath("userData"), { recursive: true }); fs.writeFileSync(settingsPath(), JSON.stringify(value, null, 2)); }
-function createNotch() {
+function saveSettings(next: Record<string, unknown>) {
+  const safe = { ...settings(), ...next };
+  delete (safe as any).spotifyClientToken;
+  fs.mkdirSync(app.getPath("userData"), { recursive: true });
+  fs.writeFileSync(settingsFile(), JSON.stringify(safe, null, 2));
+  return safe;
+}
+function runPowerShell(script: string) {
+  return new Promise<void>((resolve, reject) => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script], { windowsHide: true }, error => error ? reject(error) : resolve()));
+}
+async function hideTaskbar() {
+  if (process.platform !== "win32" || taskbarHidden) return;
+  const script = "Add-Type -Name W -Namespace Native -MemberDefinition '[DllImport(\"user32.dll\")] public static extern IntPtr FindWindow(string c,string n); [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h,int n);'; $h=[Native.W]::FindWindow('Shell_TrayWnd',$null); if($h -ne [IntPtr]::Zero){[Native.W]::ShowWindow($h,0)|Out-Null}";
+  try { await runPowerShell(script); taskbarHidden = true; } catch { /* taskbar hiding is optional; app remains usable */ }
+}
+async function restoreTaskbar() {
+  if (process.platform !== "win32" || !taskbarHidden) return;
+  const script = "Add-Type -Name W -Namespace Native -MemberDefinition '[DllImport(\"user32.dll\")] public static extern IntPtr FindWindow(string c,string n); [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h,int n);'; $h=[Native.W]::FindWindow('Shell_TrayWnd',$null); if($h -ne [IntPtr]::Zero){[Native.W]::ShowWindow($h,5)|Out-Null}";
+  try { await runPowerShell(script); } finally { taskbarHidden = false; }
+}
+function createWindow() {
   const display = screen.getPrimaryDisplay();
-  const width = Math.max(280, Math.min(520, Number(readSettings().notchWidth) || 360));
-  notch = new BrowserWindow({
-    width, height: 82, x: Math.round(display.workArea.x + (display.workArea.width - width) / 2), y: display.bounds.y + 5,
-    frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false,
-    alwaysOnTop: true, skipTaskbar: true, show: false, hasShadow: false,
+  win = new BrowserWindow({
+    x: display.bounds.x, y: display.bounds.y, width: display.bounds.width, height: display.bounds.height,
+    frame: false, transparent: true, backgroundColor: "#00000000", resizable: false,
+    movable: false, minimizable: false, maximizable: false, fullscreen: false,
+    alwaysOnTop: true, skipTaskbar: true, show: false, hasShadow: false, focusable: true,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  notch.setAlwaysOnTop(true, "screen-saver");
-  if (isDev) notch.loadURL("http://127.0.0.1:5173"); else notch.loadFile(path.join(__dirname, "../dist/index.html"));
-  notch.once("ready-to-show", () => { if (!process.argv.includes("--hidden")) notch?.show(); });
-  notch.on("closed", () => { notch = null; });
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.setIgnoreMouseEvents(true, { forward: true });
+  if (isDev) win.loadURL("http://127.0.0.1:5173"); else win.loadFile(path.join(__dirname, "../dist/index.html"));
+  win.once("ready-to-show", () => { win?.showInactive(); void hideTaskbar(); });
+  win.on("closed", () => { win = null; });
 }
-function setStartup(enabled: boolean) {
-  app.setLoginItemSettings({ openAtLogin: enabled, path: process.execPath, args: ["--hidden"] });
-  const s = readSettings(); s.startWithWindows = enabled; writeSettings(s);
+function registerShortcuts() {
+  globalShortcut.register("Alt+Space", () => win?.webContents.send("launcher:toggle"));
+  globalShortcut.register("CommandOrControl+Shift+Space", () => win?.webContents.send("notch:toggle"));
 }
 app.whenReady().then(() => {
-  if (process.platform !== "win32") dialog.showErrorBox("Windows required", "MyNotch Win10 is designed for Windows 10 22H2 x64.");
-  createNotch();
+  createWindow();
   tray = new Tray(nativeImage.createFromDataURL("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l6sAAAAASUVORK5CYII="));
   tray.setToolTip("MyNotch Win10");
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "Show / hide notch", click: () => notch?.isVisible() ? notch.hide() : notch?.show() },
-    { label: "Settings", click: () => notch?.webContents.send("open-settings") },
+    { label: "Show MyNotch", click: () => win?.showInactive() },
+    { label: "Settings", click: () => win?.webContents.send("settings:open") },
     { type: "separator" }, { label: "Exit", click: () => app.quit() }
   ]));
-  globalShortcut.register("CommandOrControl+Shift+Space", () => notch?.isVisible() ? notch.hide() : notch?.show());
+  registerShortcuts();
 });
-app.on("window-all-closed", () => {
-  // Keep the process alive so the tray icon can reopen the notch.
-});
-app.on("before-quit", () => globalShortcut.unregisterAll());
+app.on("activate", () => win?.showInactive());
+app.on("before-quit", () => { globalShortcut.unregisterAll(); void restoreTaskbar(); });
+app.on("window-all-closed", () => { /* tray keeps the app alive */ });
 
-ipcMain.handle("settings:get", () => readSettings());
-ipcMain.handle("settings:set", (_e, s) => {
-  writeSettings(s);
-  if (s.startWithWindows !== undefined) setStartup(Boolean(s.startWithWindows));
-  if (notch && s.notchWidth) {
-    const display = screen.getPrimaryDisplay();
-    const width = Math.max(300, Math.min(680, Number(s.notchWidth)));
-    const x = s.notchPosition === "top-left" ? display.workArea.x + 12 : s.notchPosition === "top-right" ? display.workArea.x + display.workArea.width - width - 12 : display.workArea.x + Math.round((display.workArea.width - width) / 2);
-    notch.setBounds({ x, y: display.bounds.y + 5, width, height: notch.getBounds().height });
-  }
+ipcMain.handle("settings:get", () => settings());
+ipcMain.handle("settings:set", (_e, value) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid settings");
+  const next = saveSettings(value);
+  if (typeof (value as any).autoStart === "boolean") app.setLoginItemSettings({ openAtLogin: Boolean((value as any).autoStart), path: process.execPath, args: ["--hidden"] });
+  return next;
+});
+ipcMain.handle("window:interactive", (_e, interactive: boolean) => {
+  win?.setIgnoreMouseEvents(!interactive, { forward: true });
   return true;
 });
-ipcMain.handle("window:expanded", (_e, expanded: boolean, width: number) => {
-  if (!notch) return false;
-  const display = screen.getPrimaryDisplay();
-  const w = Math.max(300, Math.min(680, Number(width) || 360));
-  const s = readSettings();
-  const x = s.notchPosition === "top-left" ? display.workArea.x + 12 : s.notchPosition === "top-right" ? display.workArea.x + display.workArea.width - w - 12 : display.workArea.x + Math.round((display.workArea.width - w) / 2);
-  notch.setBounds({ x, y: display.bounds.y + 5, width: w, height: expanded ? 560 : 62 });
-  return true;
+ipcMain.handle("window:show", () => { win?.showInactive(); return true; });
+ipcMain.handle("clipboard:read", () => clipboard.readText());
+ipcMain.handle("clipboard:write", (_e, value: string) => { clipboard.writeText(String(value ?? "")); return true; });
+ipcMain.handle("files:pickFolder", async () => {
+  const r = await dialog.showOpenDialog({ properties: ["openDirectory"] });
+  return r.canceled ? null : r.filePaths[0];
 });
-ipcMain.handle("clipboard:read", () => {
-  const text = clipboard.readText();
-  return text ? { type: "text", value: text, at: Date.now() } : null;
+ipcMain.handle("files:pickAudio", async () => {
+  const r = await dialog.showOpenDialog({ properties: ["openFile"], filters: [{ name: "Audio", extensions: ["mp3","wav","m4a","ogg","flac"] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const p = r.filePaths[0]; recent.unshift(p);
+  return { path: p, url: pathToFileURL(p).href, name: path.basename(p) };
 });
-ipcMain.handle("clipboard:write", (_e, value: string) => { clipboard.writeText(value); return true; });
-ipcMain.handle("files:pickWallpaper", async () => {
-  const result = await dialog.showOpenDialog({ properties: ["openFile"], filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "bmp"] }] });
-  return result.canceled ? null : result.filePaths[0];
+ipcMain.handle("files:list", (_e, folder: string) => {
+  if (typeof folder !== "string" || !path.isAbsolute(folder) || !fs.existsSync(folder)) throw new Error("Folder not found");
+  return fs.readdirSync(folder, { withFileTypes: true }).map(entry => {
+    const full = path.join(folder, entry.name);
+    try { const st = fs.statSync(full); return { name: entry.name, path: full, isDirectory: entry.isDirectory(), size: st.size, modified: st.mtimeMs, url: entry.isDirectory() ? "" : pathToFileURL(full).href }; } catch { return null; }
+  }).filter(Boolean).sort((a: any,b: any) => Number(b.modified)-Number(a.modified));
 });
-ipcMain.handle("files:open", async (_e, filePath: string) => { if (fs.existsSync(filePath)) await shell.openPath(filePath); });
-ipcMain.handle("files:recent", () => recent.slice(0, 10));
-ipcMain.handle("files:addRecent", (_e, filePath: string) => { if (fs.existsSync(filePath)) { const next = [filePath, ...recent.filter(x => x !== filePath)].slice(0, 10); recent.splice(0, recent.length, ...next); } return recent; });
-ipcMain.handle("wallpaper:set", async (_e, filePath: string) => {
-  if (!fs.existsSync(filePath)) throw new Error("Wallpaper file not found");
-  const script = `$p='${filePath.replace(/'/g, "''")}'; Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name Wallpaper -Value $p; rundll32.exe user32.dll,UpdatePerUserSystemParameters`;
-  await new Promise<void>((resolve, reject) => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], (err) => err ? reject(err) : resolve()));
-  return true;
+ipcMain.handle("files:move", (_e, source: string, destinationFolder: string) => {
+  if (![source,destinationFolder].every(p => typeof p === "string" && path.isAbsolute(p)) || !fs.existsSync(source) || !fs.existsSync(destinationFolder)) throw new Error("Invalid move request");
+  const target = path.join(destinationFolder, path.basename(source));
+  if (fs.existsSync(target)) throw new Error("A file with that name already exists");
+  fs.renameSync(source, target); return target;
 });
-ipcMain.handle("screen:capture", async () => {
-  const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 1920, height: 1080 } });
-  if (!sources[0]) throw new Error("No screen available");
-  const out = path.join(app.getPath("videos"), `MyNotch-${new Date().toISOString().replace(/[:.]/g, "-")}.png`);
-  fs.writeFileSync(out, sources[0].thumbnail.toPNG());
-  return out;
+ipcMain.handle("files:open", async (_e, filePath: string) => {
+  if (typeof filePath !== "string" || !path.isAbsolute(filePath) || !fs.existsSync(filePath)) throw new Error("File not found");
+  recent.unshift(filePath); await shell.openPath(filePath); return true;
 });
-ipcMain.handle("system:metrics", () => ({ memory: Math.round((1 - require("node:os").freemem() / require("node:os").totalmem()) * 100), cpu: 0 }));
+ipcMain.handle("files:recent", () => recent.slice(0, 12));
+ipcMain.handle("apps:open", async (_e, id: string) => {
+  const urls: Record<string,string> = {
+    chrome: "https://www.google.com/chrome/", whatsapp: "https://web.whatsapp.com/", spotify: "https://open.spotify.com/",
+    chatgpt: "https://chatgpt.com/", telegram: "https://web.telegram.org/", photoshop: "https://www.adobe.com/products/photoshop.html",
+    zoom: "https://zoom.us/", notion: "https://www.notion.so/", teams: "https://teams.microsoft.com/"
+  };
+  const commands: Record<string,string> = { files: "explorer.exe", settings: "ms-settings:", taskmgr: "taskmgr.exe", notes: "notepad.exe" };
+  if (urls[id]) { await shell.openExternal(urls[id]); return true; }
+  if (commands[id]) { if (commands[id].endsWith(":")) await shell.openExternal(commands[id]); else await shell.openPath(commands[id]); return true; }
+  throw new Error("Unsupported application");
+});
+ipcMain.handle("spotify:request", async (_e, token: string, method: string, endpoint: string, body?: unknown) => {
+  if (typeof token !== "string" || !token.trim() || !/^\/(me|search|playlists|tracks|albums|artists)(\/|\?|$)/.test(endpoint)) throw new Error("Invalid Spotify request");
+  if (!["GET","POST","PUT","DELETE"].includes(method)) throw new Error("Invalid method");
+  const response = await fetch("https://api.spotify.com/v1" + endpoint, { method, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (response.status === 204) return { ok: true };
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error?.message || "Spotify API request failed");
+  return data;
+});
+ipcMain.handle("system:folders", () => {
+  const home = app.getPath("home");
+  return ["Desktop","Downloads","Documents","Pictures","Music","Videos"].map(name => ({ name, path: path.join(home, name) })).filter(x => fs.existsSync(x.path));
+});
