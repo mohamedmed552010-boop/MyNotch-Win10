@@ -85,7 +85,8 @@ function App() {
   const [activeApp,setActiveApp] = useState("");
   const [filesHover,setFilesHover] = useState(false);
   const [dockHover,setDockHover] = useState(-1);
-  const [lyricIndex,setLyricIndex] = useState(0);\n  const [lyricsDragging,setLyricsDragging] = useState(false);
+  const [lyricIndex,setLyricIndex] = useState(0);
+  const [lyricsDragging,setLyricsDragging] = useState(false);
   const [activePage,setActivePage] = useState("Daily");
   const [showMusicToken,setShowMusicToken] = useState(false);
   const [weatherText,setWeatherText] = useState("Cloudy · 22°");
