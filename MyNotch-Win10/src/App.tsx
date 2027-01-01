@@ -43,6 +43,7 @@ function App() {
   const [now,setNow] = useState(new Date());
   const [hello,setHello] = useState(true);
   const [notchOpen,setNotchOpen] = useState(false);
+  const [notchHovered,setNotchHovered] = useState(false);
   const [control,setControl] = useState(false);
   const [launcher,setLauncher] = useState(false);
   const [fileWindow,setFileWindow] = useState(false);
@@ -84,6 +85,7 @@ function App() {
 
   useEffect(()=>{ window.mynotch.getSettings().then((s:any)=>setSettings({...defaults,...s})); window.mynotch.getFolders().then((f:any[])=>{setFolders(f);const d=f.find(x=>x.name==="Documents")||f[0];if(d)setFolder(d.path);}); window.mynotch.on("launcher:toggle",()=>setLauncher(v=>!v)); window.mynotch.on("notch:toggle",()=>setNotchOpen(v=>!v)); window.mynotch.on("settings:open",()=>setSettingsOpen(true)); const t=setTimeout(()=>setHello(false),2100); return()=>clearTimeout(t); },[]);
   useEffect(()=>{const id=setInterval(()=>setNow(new Date()),1000);return()=>clearInterval(id)},[]);
+  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==="Escape"){setLauncher(false);setControl(false);setSettingsOpen(false);setFileWindow(false);setPreview(null);}};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key)},[]);
   useEffect(()=>{if(folder)window.mynotch.listFiles(folder).then(setFileItems).catch(()=>setFileItems([]));},[folder]);
   useEffect(()=>{if(!audioUrl)return; const a=new Audio(audioUrl);audioRef.current=a;a.onended=()=>setPlaying(false);return()=>{a.pause();audioRef.current=null}},[audioUrl]);
   useEffect(()=>{if(!playing||!audioRef.current)return;audioRef.current.play().catch(()=>setPlaying(false));},[playing,audioUrl]);
@@ -116,12 +118,12 @@ function App() {
   const imageFile=(f:FileItem)=>/\.(png|jpe?g|gif|webp|bmp)$/i.test(f.name);
   const openPreview=(f:FileItem)=>{if(imageFile(f))setPreview(f);else void window.mynotch.openFile(f.path)};
   return <main className="stage" ref={stageRef} style={{backgroundImage:"url("+wallpaperMap[settings.wallpaper]+")"}} onContextMenu={e=>e.preventDefault()}>
-    {settings.notch&&<motion.section className={"notch interactive "+(notchOpen?"notch-clicked":"")} {...interactive} onClick={()=>setNotchOpen(v=>!v)} animate={{width:hello?320:notchOpen?520:settings.notchWidth,height:hello?48:notchOpen?180:32,borderRadius:28}} transition={{type:"spring",stiffness:300,damping:30,duration:.45}}>
+    {settings.notch&&<motion.section className={"notch interactive "+(notchOpen?"notch-clicked":"")} {...interactive} onClick={()=>setNotchOpen(v=>!v)} onMouseEnter={()=>{window.mynotch.setInteractive(true);setNotchHovered(true)}} onMouseLeave={()=>{window.mynotch.setInteractive(false);setNotchHovered(false)}} animate={{width:hello?320:notchOpen?520:notchHovered?380:settings.notchWidth,height:hello?48:notchOpen?180:notchHovered?90:32,borderRadius:28}} transition={{type:"spring",stiffness:300,damping:30,duration:.45}}>
       {hello?<motion.div className="hello" initial={{opacity:0,width:0}} animate={{opacity:1,width:"auto"}}>hello</motion.div>:notchOpen?<div className="notch-expanded" onClick={e=>e.stopPropagation()}>
         <div className="notch-player-art">♫</div><div className="notch-player-info"><b>{songs[track].title}</b><small>{songs[track].artist}</small><div className="notch-progress"><span style={{width:playing?"38%":"12%"}}/></div><button onClick={()=>setLyricOn(v=>!v)}>{lyricOn?"Hide":"Show"} Floating lyrics</button></div>
         <div className="notch-controls"><button onClick={()=>setTrack(v=>(v+2)%3)}><SkipBack/></button><button onClick={()=>void togglePlay()}>{playing?<Pause/>:<Play/>}</button><button onClick={nextSong}><SkipForward/></button></div>
         <div className="notch-lyric-preview">{lyricLines[lyricIndex]}</div>
-      </div>:<div className="notch-idle"><div className="waveform"><i/><i/><i/><i/><i/><i/><i/></div><div className="scroll-song">{songs[track].title} — {songs[track].artist}</div><button className="notch-cc" onClick={e=>{e.stopPropagation();setControl(v=>!v)}}><SlidersHorizontal size={13}/></button></div>}
+      </div>:{notchHovered?<div className="notch-hover"><div className="notch-hover-art">♫</div><div className="notch-hover-track"><b>{songs[track].title}</b><small>{songs[track].artist}</small></div><button onClick={e=>{e.stopPropagation();void togglePlay()}}>{playing?<Pause/>:<Play/>}</button></div>:<div className="notch-idle"><div className="waveform"><i/><i/><i/><i/><i/><i/><i/></div><div className="scroll-song">{songs[track].title} — {songs[track].artist}</div><button className="notch-cc" onClick={e=>{e.stopPropagation();setControl(v=>!v)}}><SlidersHorizontal size={13}/></button></div>}}
     </motion.section>}
     <div className="clock-center"><div>{dateLine(now)}</div><strong>{now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false})}</strong></div>
     {settings.widgets&&widgets.map(w=>w.id==="weather"?<WidgetShell key={w.id} id={w.id} className="weather-widget"><div className="weather-head"><div><small>Afternoon</small><b>Cloudy</b><strong>22°</strong><span>Uni Emirat Arab</span></div><CloudSun size={58}/></div><div className="hourly">{["15:00","16:00","17:00","18:00","19:00"].map((h,i)=><div key={h}><small>{h}</small><Cloud size={15}/><b>{22+i}°</b></div>)}</div><div className="weekly"><b>Weekly</b><span>27° / 16°</span></div></WidgetShell>:w.id==="world"?<WidgetShell key={w.id} id={w.id} className="world-widget"><b className="widget-title">World Clock</b><div className="world-grid">{clockItems.map(([city,zone])=><div key={city}>{analog(zone)}<span><b>{city}</b><small>{timeIn(zone)}</small></span></div>)}</div></WidgetShell>:w.id==="stocks"?<WidgetShell key={w.id} id={w.id} className="stocks-widget"><b>IHSG</b><strong>5,151.49</strong><span>+30.89　+0.60%</span></WidgetShell>:<WidgetShell key={w.id} id={w.id} className="small-widget-grid">{[["Files",FolderOpen],["Chrome",Globe2],["Music",Music2],["Notes",StickyNote]].map(([n,I]:any)=><button key={n} onClick={()=>n==="Files"?void showExplorer():n==="Music"?setNotchOpen(true):launch(String(n).toLowerCase())}><I size={20}/><span>{n}</span></button>)}</WidgetShell>)}
