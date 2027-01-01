@@ -57,8 +57,8 @@ function createWindow() {
   win.on("closed", () => { win = null; });
 }
 function registerShortcuts() {
-  globalShortcut.register("Alt+Space", () => win?.webContents.send("launcher:toggle"));
-  globalShortcut.register("CommandOrControl+Shift+Space", () => win?.webContents.send("notch:toggle"));
+  globalShortcut.register("Alt+Space", () => { win?.show(); win?.focus(); win?.webContents.send("launcher:toggle"); });
+  globalShortcut.register("CommandOrControl+Shift+Space", () => { win?.showInactive(); win?.webContents.send("notch:toggle"); });
 }
 app.whenReady().then(() => {
   createWindow();
