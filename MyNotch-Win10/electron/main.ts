@@ -110,7 +110,7 @@ ipcMain.handle("files:move", (_e, source: string, destinationFolder: string) => 
   if (![source,destinationFolder].every(p => typeof p === "string" && path.isAbsolute(p)) || !fs.existsSync(source) || !fs.existsSync(destinationFolder)) throw new Error("Invalid move request");
   const target = path.join(destinationFolder, path.basename(source));
   if (fs.existsSync(target)) throw new Error("A file with that name already exists");
-  fs.renameSync(source, target); return target;
+  try { fs.renameSync(source, target); } catch (error: any) { if (error?.code !== "EXDEV") throw error; fs.cpSync(source, target, { recursive: true, errorOnExist: true }); fs.rmSync(source, { recursive: true, force: true }); } return target;
 });
 ipcMain.handle("files:open", async (_e, filePath: string) => {
   if (typeof filePath !== "string" || !path.isAbsolute(filePath) || !fs.existsSync(filePath)) throw new Error("File not found");
@@ -125,7 +125,7 @@ ipcMain.handle("apps:open", async (_e, id: string) => {
   };
   const commands: Record<string,string> = { files: "explorer.exe", settings: "ms-settings:", taskmgr: "taskmgr.exe", notes: "notepad.exe" };
   if (urls[id]) { await shell.openExternal(urls[id]); return true; }
-  if (commands[id]) { if (commands[id].endsWith(":")) await shell.openExternal(commands[id]); else await shell.openPath(commands[id]); return true; }
+  if (commands[id]) { if (commands[id].endsWith(":")) await shell.openExternal(commands[id]); else { const target = path.join(process.env.WINDIR || "C:\\Windows", "System32", commands[id]); const error = await shell.openPath(target); if (error) throw new Error(error); } return true; }
   throw new Error("Unsupported application");
 });
 ipcMain.handle("spotify:request", async (_e, token: string, method: string, endpoint: string, body?: unknown) => {
@@ -139,5 +139,5 @@ ipcMain.handle("spotify:request", async (_e, token: string, method: string, endp
 });
 ipcMain.handle("system:folders", () => {
   const home = app.getPath("home");
-  return ["Desktop","Downloads","Documents","Pictures","Music","Videos"].map(name => ({ name, path: path.join(home, name) })).filter(x => fs.existsSync(x.path));
+  const names = ["Desktop","Downloads","Documents","Pictures","Music","Videos","Home","OneDrive","This PC"];\n  return names.map(name => { const p = name === "Home" || name === "This PC" ? home : path.join(home, name); return { name, path: p }; }).filter(x => x.name !== "OneDrive" || fs.existsSync(x.path));
 });
