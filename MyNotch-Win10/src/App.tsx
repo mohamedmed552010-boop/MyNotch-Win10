@@ -38,7 +38,7 @@ const lyricLines = ["Easy come, easy go, that's just how you live","Oh, take, ta
 const timeIn = (zone:string) => new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:zone}).format(new Date());
 const formatSize = (n:number) => n < 1024*1024 ? (n/1024).toFixed(0)+" KB" : (n/1024/1024).toFixed(1)+" MB";
 const dateLine = (d:Date) => d.toLocaleDateString("en-US",{weekday:"long",day:"2-digit",month:"long"}).toUpperCase();
-type WidgetShellProps = { id:string; children:React.ReactNode; className?:string; style:React.CSSProperties; onPosition:(id:string,x:number,y:number)=>void; onRemove:(id:string)=>void };
+type WidgetShellProps = { id:string; children:React.ReactNode; className?:string; style:any; onPosition:(id:string,x:number,y:number)=>void; onRemove:(id:string)=>void };
 function WidgetShell({id,children,className="",style,onPosition,onRemove}:WidgetShellProps) {
   const [dragging,setDragging] = useState(false);
   return <motion.div drag dragMomentum={false} dragElastic={0.05} onDragStart={()=>{setDragging(true);void window.mynotch.setInteractive(true)}} onDragEnd={(_e,info)=>{onPosition(id,Number(style.left||24)+info.offset.x,Number(style.top||120)+info.offset.y);setDragging(false);void window.mynotch.setInteractive(false)}} onContextMenu={e=>{e.preventDefault();onRemove(id)}} onMouseEnter={()=>void window.mynotch.setInteractive(true)} onMouseLeave={()=>{if(!dragging)void window.mynotch.setInteractive(false)}} style={style} className={"widget interactive "+className}>{children}</motion.div>;
