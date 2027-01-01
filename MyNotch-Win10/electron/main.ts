@@ -31,12 +31,12 @@ function runPowerShell(script: string) {
 }
 async function hideTaskbar() {
   if (process.platform !== "win32" || taskbarHidden) return;
-  const script = "Add-Type -Name W -Namespace Native -MemberDefinition '[DllImport(\"user32.dll\")] public static extern IntPtr FindWindow(string c,string n); [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h,int n);'; $h=[Native.W]::FindWindow('Shell_TrayWnd',$null); if($h -ne [IntPtr]::Zero){[Native.W]::ShowWindow($h,0)|Out-Null}";
+  const script = "Add-Type -Name W -Namespace Native -MemberDefinition '[System.Runtime.InteropServices.DllImport(\"user32.dll\")] public static extern IntPtr FindWindow(string c,string n); [System.Runtime.InteropServices.DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h,int n);'; $h=[Native.W]::FindWindow('Shell_TrayWnd',$null); if($h -ne [IntPtr]::Zero){[Native.W]::ShowWindow($h,0)|Out-Null}";
   try { await runPowerShell(script); taskbarHidden = true; } catch { /* taskbar hiding is optional; app remains usable */ }
 }
 function restoreTaskbarNow() {
   if (process.platform !== "win32" || !taskbarHidden) return;
-  const script = "Add-Type -Name W -Namespace Native -MemberDefinition '[DllImport(\"user32.dll\")] public static extern IntPtr FindWindow(string c,string n); [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h,int n);'; $h=[Native.W]::FindWindow('Shell_TrayWnd',$null); if($h -ne [IntPtr]::Zero){[Native.W]::ShowWindow($h,5)|Out-Null}";
+  const script = "Add-Type -Name W -Namespace Native -MemberDefinition '[System.Runtime.InteropServices.DllImport(\"user32.dll\")] public static extern IntPtr FindWindow(string c,string n); [System.Runtime.InteropServices.DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h,int n);'; $h=[Native.W]::FindWindow('Shell_TrayWnd',$null); if($h -ne [IntPtr]::Zero){[Native.W]::ShowWindow($h,5)|Out-Null}";
   try { execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script], { windowsHide: true, stdio: "ignore" }); }
   catch { /* best-effort restore */ }
   finally { taskbarHidden = false; }
